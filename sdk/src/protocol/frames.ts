@@ -1,0 +1,98 @@
+/**
+ * Split concatenated RPC notify buffers into individual frames.
+ * Web Bluetooth sometimes delivers DEVICE_NOTIFICATION + result in one packet.
+ */
+
+import {
+  DEVICE_NOTIFICATION,
+  DEVICE_NOTIFICATION_RESPONSE,
+  INFO_RESPONSE,
+  LIGHT_COLOR_RESULT,
+  MOTOR_RUN_FOR_DEGREES_RESULT,
+  MOTOR_RUN_FOR_TIME_RESULT,
+  MOTOR_RUN_RESULT,
+  MOTOR_RUN_TO_ABSOLUTE_POSITION_RESULT,
+  MOTOR_RUN_TO_RELATIVE_POSITION_RESULT,
+  MOTOR_SET_ACCELERATION_RESULT,
+  MOTOR_SET_DUTY_CYCLE_RESULT,
+  MOTOR_SET_END_STATE_RESULT,
+  MOTOR_SET_SPEED_RESULT,
+  MOTOR_STOP_RESULT,
+  MOTOR_RESET_RELATIVE_POSITION_RESULT,
+  MOVEMENT_MOVE_FOR_DEGREES_RESULT,
+  MOVEMENT_MOVE_FOR_TIME_RESULT,
+  MOVEMENT_MOVE_RESULT,
+  MOVEMENT_MOVE_TANK_FOR_DEGREES_RESULT,
+  MOVEMENT_MOVE_TANK_RESULT,
+  MOVEMENT_SET_ACCELERATION_RESULT,
+  MOVEMENT_SET_END_STATE_RESULT,
+  MOVEMENT_SET_SPEED_RESULT,
+  MOVEMENT_SET_TURN_STEERING_RESULT,
+  MOVEMENT_STOP_RESULT,
+  MOVEMENT_TURN_FOR_DEGREES_RESULT,
+  PLAY_BEEP_RESULT,
+  STOP_SOUND_RESULT,
+  IMU_RESET_YAW_AXIS_RESULT,
+  IMU_SET_YAW_FACE_RESULT,
+} from "./opcodes.js";
+
+/** Total frame size including opcode byte (fixed-layout replies). */
+const FIXED_FRAME_SIZE: Record<number, number> = {
+  [INFO_RESPONSE]: 17,
+  [DEVICE_NOTIFICATION_RESPONSE]: 2,
+  [LIGHT_COLOR_RESULT]: 2,
+  [PLAY_BEEP_RESULT]: 2,
+  [STOP_SOUND_RESULT]: 2,
+  [MOTOR_RESET_RELATIVE_POSITION_RESULT]: 3,
+  [MOTOR_RUN_RESULT]: 3,
+  [MOTOR_RUN_FOR_DEGREES_RESULT]: 3,
+  [MOTOR_RUN_FOR_TIME_RESULT]: 3,
+  [MOTOR_RUN_TO_ABSOLUTE_POSITION_RESULT]: 3,
+  [MOTOR_RUN_TO_RELATIVE_POSITION_RESULT]: 3,
+  [MOTOR_SET_DUTY_CYCLE_RESULT]: 3,
+  [MOTOR_STOP_RESULT]: 3,
+  [MOTOR_SET_SPEED_RESULT]: 3,
+  [MOTOR_SET_END_STATE_RESULT]: 3,
+  [MOTOR_SET_ACCELERATION_RESULT]: 3,
+  [MOVEMENT_MOVE_RESULT]: 2,
+  [MOVEMENT_MOVE_FOR_TIME_RESULT]: 2,
+  [MOVEMENT_MOVE_FOR_DEGREES_RESULT]: 2,
+  [MOVEMENT_MOVE_TANK_RESULT]: 2,
+  [MOVEMENT_MOVE_TANK_FOR_DEGREES_RESULT]: 2,
+  [MOVEMENT_TURN_FOR_DEGREES_RESULT]: 2,
+  [MOVEMENT_STOP_RESULT]: 2,
+  [MOVEMENT_SET_SPEED_RESULT]: 2,
+  [MOVEMENT_SET_END_STATE_RESULT]: 2,
+  [MOVEMENT_SET_ACCELERATION_RESULT]: 2,
+  [MOVEMENT_SET_TURN_STEERING_RESULT]: 2,
+  [IMU_SET_YAW_FACE_RESULT]: 2,
+  [IMU_RESET_YAW_AXIS_RESULT]: 2,
+};
+
+export function splitNotifyFrames(buffer: Uint8Array): Uint8Array[] {
+  if (buffer.length === 0) return [];
+  const frames: Uint8Array[] = [];
+  let o = 0;
+
+  while (o < buffer.length) {
+    const opcode = buffer[o]!;
+    let size: number | undefined;
+
+    if (opcode === DEVICE_NOTIFICATION && o + 3 <= buffer.length) {
+      const dataLen = buffer[o + 1]! | (buffer[o + 2]! << 8);
+      size = 3 + dataLen;
+    } else {
+      size = FIXED_FRAME_SIZE[opcode];
+    }
+
+    if (size == null || o + size > buffer.length) {
+      frames.push(buffer.subarray(o));
+      break;
+    }
+
+    frames.push(buffer.subarray(o, o + size));
+    o += size;
+  }
+
+  return frames;
+}

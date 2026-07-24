@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LEGO Education Web SDK — 四设备 API 验证</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+        --ink: #1a1f2e;
+        --muted: #5c6578;
+        --accent: #0b6e4f;
+        --panel: #f3f5f8;
+        --line: #d7dde7;
+        --card: #fff;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(1000px 500px at 10% -10%, #d9f2e8, transparent),
+          linear-gradient(180deg, #f8fafc, #eef2f7);
+        color: var(--ink);
+      }
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 1.75rem 1.25rem 3rem;
+      }
+      h1 { font-size: 1.55rem; margin: 0 0 0.35rem; }
+      .lead { color: var(--muted); line-height: 1.5; margin: 0 0 1.25rem; }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-bottom: 1rem;
+      }
+      .tabs button {
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 0.45rem 0.95rem;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tabs button.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .panel {
+        display: none;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 1rem 1.1rem 1.2rem;
+      }
+      .panel.active { display: block; }
+      .panel h2 {
+        font-size: 1.1rem;
+        margin: 0 0 0.75rem;
+      }
+      .status {
+        font-size: 0.9rem;
+        color: var(--muted);
+        margin-bottom: 0.75rem;
+      }
+      .status.on { color: var(--accent); font-weight: 600; }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin: 0.55rem 0;
+        align-items: center;
+      }
+      .group-label {
+        width: 100%;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin-top: 0.65rem;
+      }
+      button.action {
+        border: 0;
+        border-radius: 10px;
+        padding: 0.55rem 0.8rem;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        background: var(--accent);
+        color: #fff;
+      }
+      button.action.secondary {
+        background: #fff;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      button.action:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      label.field {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+      input[type="number"], select {
+        width: 4.5rem;
+        padding: 0.3rem 0.4rem;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font: inherit;
+      }
+      select { width: auto; min-width: 6rem; }
+      .live {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+        gap: 0.5rem;
+        margin: 0.75rem 0 0.25rem;
+      }
+      .stat {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 0.55rem 0.7rem;
+      }
+      .stat span {
+        display: block;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      .stat strong {
+        display: block;
+        margin-top: 0.15rem;
+        font-size: 1.05rem;
+        word-break: break-all;
+      }
+      #log {
+        margin-top: 1rem;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 0.85rem 1rem;
+        min-height: 160px;
+        max-height: 280px;
+        overflow: auto;
+        white-space: pre-wrap;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .log-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 1.25rem;
+      }
+      .log-bar h3 { margin: 0; font-size: 0.95rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>四设备 API 验证台</h1>
+      <p class="lead">
+        Chrome / Edge · localhost 或 HTTPS。每个设备单独「连接」（系统蓝牙选择框）。
+        连接后可点对应 API；读数来自 DEVICE_NOTIFICATION。
+      </p>
+
+      <div class="tabs" id="tabs">
+        <button type="button" data-tab="single" class="active">单电机</button>
+        <button type="button" data-tab="double">双电机</button>
+        <button type="button" data-tab="color">颜色传感器</button>
+        <button type="button" data-tab="controller">控制器</button>
+      </div>
+
+      <!-- Single Motor -->
+      <section class="panel active" id="panel-single">
+        <h2>SingleMotor</h2>
+        <div class="status" id="status-single">未连接</div>
+        <div class="row">
+          <button class="action" type="button" data-connect="single">连接</button>
+          <button class="action secondary" type="button" data-disconnect="single" disabled>断开</button>
+        </div>
+        <div class="live" id="live-single"></div>
+        <div class="group-label">参数</div>
+        <div class="row">
+          <label class="field">速度 <input id="s-speed" type="number" value="40" min="-100" max="100" /></label>
+          <label class="field">角度 <input id="s-deg" type="number" value="180" /></label>
+          <label class="field">时长ms <input id="s-ms" type="number" value="1000" /></label>
+          <label class="field">位置 <input id="s-pos" type="number" value="90" /></label>
+          <label class="field">占空比 <input id="s-duty" type="number" value="50" /></label>
+        </div>
+        <div class="group-label">motor_*</div>
+        <div class="row" id="actions-single-motor"></div>
+        <div class="group-label">通用</div>
+        <div class="row" id="actions-single-common"></div>
+      </section>
+
+      <!-- Double Motor -->
+      <section class="panel" id="panel-double">
+        <h2>DoubleMotor</h2>
+        <div class="status" id="status-double">未连接</div>
+        <div class="row">
+          <button class="action" type="button" data-connect="double">连接</button>
+          <button class="action secondary" type="button" data-disconnect="double" disabled>断开</button>
+        </div>
+        <div class="live" id="live-double"></div>
+        <div class="group-label">参数</div>
+        <div class="row">
+          <label class="field">速度 <input id="d-speed" type="number" value="30" min="-100" max="100" /></label>
+          <label class="field">左速 <input id="d-left" type="number" value="40" /></label>
+          <label class="field">右速 <input id="d-right" type="number" value="40" /></label>
+          <label class="field">角度 <input id="d-deg" type="number" value="180" /></label>
+          <label class="field">时长ms <input id="d-ms" type="number" value="1000" /></label>
+          <label class="field">侧
+            <select id="d-side">
+              <option value="2">BOTH</option>
+              <option value="0">LEFT</option>
+              <option value="1">RIGHT</option>
+            </select>
+          </label>
+        </div>
+        <div class="group-label">motor_*</div>
+        <div class="row" id="actions-double-motor"></div>
+        <div class="group-label">movement_*</div>
+        <div class="row" id="actions-double-move"></div>
+        <div class="group-label">imu_*</div>
+        <div class="row" id="actions-double-imu"></div>
+        <div class="group-label">batch / 通用</div>
+        <div class="row" id="actions-double-common"></div>
+      </section>
+
+      <!-- Color Sensor -->
+      <section class="panel" id="panel-color">
+        <h2>ColorSensor</h2>
+        <div class="status" id="status-color">未连接</div>
+        <div class="row">
+          <button class="action" type="button" data-connect="color">连接</button>
+          <button class="action secondary" type="button" data-disconnect="color" disabled>断开</button>
+        </div>
+        <div class="live" id="live-color"></div>
+        <div class="group-label">通用（灯 / 蜂鸣 / 通知）</div>
+        <div class="row" id="actions-color-common"></div>
+      </section>
+
+      <!-- Controller -->
+      <section class="panel" id="panel-controller">
+        <h2>Controller</h2>
+        <div class="status" id="status-controller">未连接</div>
+        <div class="row">
+          <button class="action" type="button" data-connect="controller">连接</button>
+          <button class="action secondary" type="button" data-disconnect="controller" disabled>断开</button>
+        </div>
+        <div class="live" id="live-controller"></div>
+        <div class="group-label">通用（灯 / 蜂鸣 / 通知）</div>
+        <div class="row" id="actions-controller-common"></div>
+      </section>
+
+      <div class="log-bar">
+        <h3>日志</h3>
+        <button class="action secondary" type="button" id="btnClearLog">清空</button>
+      </div>
+      <div id="log"></div>
+    </main>
+
+    <script type="module">
+      import {
+        WebBluetoothTransport,
+        SingleMotor,
+        DoubleMotor,
+        ColorSensor,
+        Controller,
+        setDefaultTransport,
+        MOTOR_LEFT,
+        MOTOR_RIGHT,
+        MOTOR_BOTH,
+        MOTOR_MOVE_DIRECTION_CLOCKWISE,
+        MOTOR_MOVE_DIRECTION_COUNTERCLOCKWISE,
+        MOTOR_MOVE_DIRECTION_SHORTEST,
+        MOTOR_END_STATE_BRAKE,
+        MOTOR_END_STATE_COAST,
+        MOVEMENT_DIRECTION_FORWARD,
+        MOVEMENT_DIRECTION_BACKWARD,
+        MOVEMENT_MOVE_DIRECTION_FORWARD,
+        MOVEMENT_TURN_DIRECTION_LEFT,
+        MOVEMENT_TURN_DIRECTION_RIGHT,
+        DEVICE_FACE_TOP,
+        LEGO_COLOR_RED,
+        LEGO_COLOR_GREEN,
+        LEGO_COLOR_AZURE,
+        SOUND_PATTERN_BEEP_SINGLE,
+        SOUND_PATTERN_BEEP_DOUBLE,
+        LIGHT_PATTERN_SOLID,
+        LIGHT_PATTERN_BREATHE,
+        PROGRAM_ACTION_START,
+        PROGRAM_ACTION_STOP,
+      } from "../dist/index.js";
+
+      const logEl = document.getElementById("log");
+      const devices = {
+        single: { ctor: SingleMotor, instance: null, kind: "single-motor" },
+        double: { ctor: DoubleMotor, instance: null, kind: "double-motor" },
+        color: { ctor: ColorSensor, instance: null, kind: "color-sensor" },
+        controller: { ctor: Controller, instance: null, kind: "controller" },
+      };
+      let pollTimer = null;
+
+      function log(msg) {
+        const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        logEl.textContent += line + "\n";
+        logEl.scrollTop = logEl.scrollHeight;
+        console.log(line);
+      }
+
+      function num(id, fallback = 0) {
+        const el = document.getElementById(id);
+        const v = Number(el?.value);
+        return Number.isFinite(v) ? v : fallback;
+      }
+
+      function setConnected(key, ok) {
+        const status = document.getElementById(`status-${key}`);
+        const connectBtn = document.querySelector(`[data-connect="${key}"]`);
+        const disconnectBtn = document.querySelector(`[data-disconnect="${key}"]`);
+        status.textContent = ok ? "已连接" : "未连接";
+        status.classList.toggle("on", ok);
+        connectBtn.disabled = ok;
+        disconnectBtn.disabled = !ok;
+        document
+          .querySelectorAll(`#panel-${key} button.action[data-api]`)
+          .forEach((b) => {
+            b.disabled = !ok;
+          });
+      }
+
+      function renderLive() {
+        const s = devices.single.instance;
+        const d = devices.double.instance;
+        const c = devices.color.instance;
+        const p = devices.controller.instance;
+
+        document.getElementById("live-single").innerHTML = s
+          ? statGrid({
+              position: s.motor.position,
+              speed: s.motor.speed,
+              abs: s.motor.absolutePosition ?? "—",
+              state: s.motor.motorState ?? "—",
+              power: s.motor.power ?? "—",
+            })
+          : "";
+
+        document.getElementById("live-double").innerHTML = d
+          ? statGrid({
+              L_pos: d.motor[MOTOR_LEFT].position,
+              L_spd: d.motor[MOTOR_LEFT].speed,
+              R_pos: d.motor[MOTOR_RIGHT].position,
+              R_spd: d.motor[MOTOR_RIGHT].speed,
+              yaw: d.imu.yaw,
+              pitch: d.imu.pitch,
+              roll: d.imu.roll,
+            })
+          : "";
+
+        document.getElementById("live-color").innerHTML = c
+          ? statGrid({
+              color: c.sensor.color,
+              R: c.sensor.rawRed,
+              G: c.sensor.rawGreen,
+              B: c.sensor.rawBlue,
+              reflection: c.sensor.reflection,
+              hue: c.sensor.hue ?? "—",
+              sat: c.sensor.saturation ?? "—",
+              val: c.sensor.value ?? "—",
+            })
+          : "";
+
+        document.getElementById("live-controller").innerHTML = p
+          ? statGrid({
+              leftPct: p.sensor.leftPercent,
+              rightPct: p.sensor.rightPercent,
+              leftAng: p.sensor.leftAngle,
+              rightAng: p.sensor.rightAngle,
+              button: p.buttonState,
+            })
+          : "";
+      }
+
+      function statGrid(obj) {
+        return Object.entries(obj)
+          .map(
+            ([k, v]) =>
+              `<div class="stat"><span>${k}</span><strong>${v}</strong></div>`,
+          )
+          .join("");
+      }
+
+      function addButtons(containerId, items) {
+        const el = document.getElementById(containerId);
+        el.innerHTML = "";
+        for (const item of items) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "action secondary";
+          btn.dataset.api = "1";
+          btn.disabled = true;
+          btn.textContent = item.label;
+          btn.addEventListener("click", () => runSafe(item.label, item.run));
+          el.appendChild(btn);
+        }
+      }
+
+      async function runSafe(label, fn) {
+        try {
+          log(`${label} …`);
+          await fn();
+          log(`${label} ✓`);
+          renderLive();
+        } catch (err) {
+          log(`${label} ✗ ${err?.message ?? err}`);
+        }
+      }
+
+      async function connectDevice(key) {
+        try {
+          if (!WebBluetoothTransport.isSupported()) {
+            throw new Error("当前浏览器不支持 Web Bluetooth");
+          }
+          const transport = new WebBluetoothTransport({
+            rpcVersionMode: "warn",
+            enforceProductGroup: true,
+          });
+          setDefaultTransport(transport);
+          const inst = new devices[key].ctor({ transport });
+          log(`连接 ${key}（请选择对应硬件）…`);
+          await inst.connect();
+          devices[key].instance = inst;
+          setConnected(key, true);
+          const info = transport.getInfo({
+            deviceId: inst.deviceId,
+            kind: devices[key].kind,
+          });
+          log(`已连接 ${key} id=${inst.deviceId}`);
+          log(`INFO ${JSON.stringify(info)}`);
+          log("已自动 programFlow Start（灯光/蜂鸣需要）");
+          renderLive();
+          if (!pollTimer) pollTimer = setInterval(renderLive, 120);
+        } catch (err) {
+          devices[key].instance = null;
+          setConnected(key, false);
+          log(`连接失败: ${err?.message ?? err}`);
+        }
+      }
+
+      async function disconnectDevice(key) {
+        try {
+          await devices[key].instance?.disconnect();
+          log(`已断开 ${key}`);
+        } catch (err) {
+          log(`断开失败: ${err?.message ?? err}`);
+        } finally {
+          devices[key].instance = null;
+          setConnected(key, false);
+          if (Object.values(devices).every((d) => !d.instance) && pollTimer) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+          }
+          renderLive();
+        }
+      }
+
+      function commonActions(getDev) {
+        return [
+          {
+            label: "programFlow Start",
+            run: () => getDev().programFlowNotification(PROGRAM_ACTION_START),
+          },
+          {
+            label: "programFlow Stop",
+            run: () => getDev().programFlowNotification(PROGRAM_ACTION_STOP),
+          },
+          {
+            label: "lightColor(红)",
+            run: () =>
+              getDev().lightColor(LEGO_COLOR_RED, {
+                pattern: LIGHT_PATTERN_SOLID,
+                intensity: 100,
+              }),
+          },
+          {
+            label: "lightColor(绿 breathe)",
+            run: () =>
+              getDev().lightColor(LEGO_COLOR_GREEN, {
+                pattern: LIGHT_PATTERN_BREATHE,
+                intensity: 80,
+              }),
+          },
+          {
+            label: "lightColor(Azure)",
+            run: () => getDev().lightColor(LEGO_COLOR_AZURE),
+          },
+          {
+            label: "beep single 440",
+            run: () =>
+              getDev().beep({
+                pattern: SOUND_PATTERN_BEEP_SINGLE,
+                frequency: 440,
+                count: 1,
+              }),
+          },
+          {
+            label: "beep double 880",
+            run: () =>
+              getDev().beep({
+                pattern: SOUND_PATTERN_BEEP_DOUBLE,
+                frequency: 880,
+                count: 1,
+              }),
+          },
+          { label: "stopBeep", run: () => getDev().stopBeep() },
+          {
+            label: "notif 50ms",
+            run: () => getDev().deviceNotificationRequest(50),
+          },
+          {
+            label: "notif 100ms",
+            run: () => getDev().deviceNotificationRequest(100),
+          },
+          {
+            label: "notif off",
+            run: () => getDev().deviceNotificationRequest(0),
+          },
+        ];
+      }
+
+      // ---- wire UI ----
+      document.getElementById("tabs").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-tab]");
+        if (!btn) return;
+        const tab = btn.dataset.tab;
+        document
+          .querySelectorAll(".tabs button")
+          .forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+        document
+          .querySelectorAll(".panel")
+          .forEach((p) => p.classList.toggle("active", p.id === `panel-${tab}`));
+      });
+
+      document.querySelectorAll("[data-connect]").forEach((btn) => {
+        btn.addEventListener("click", () => connectDevice(btn.dataset.connect));
+      });
+      document.querySelectorAll("[data-disconnect]").forEach((btn) => {
+        btn.addEventListener("click", () =>
+          disconnectDevice(btn.dataset.disconnect),
+        );
+      });
+      document.getElementById("btnClearLog").addEventListener("click", () => {
+        logEl.textContent = "";
+      });
+
+      const single = () => devices.single.instance;
+      const double = () => devices.double.instance;
+      const color = () => devices.color.instance;
+      const controller = () => devices.controller.instance;
+
+      addButtons("actions-single-motor", [
+        {
+          label: "motorSetSpeed",
+          run: () => single().motorSetSpeed(num("s-speed", 40)),
+        },
+        {
+          label: "motorRun",
+          run: () =>
+            single().motorRun({
+              speed: num("s-speed", 40),
+              direction: MOTOR_MOVE_DIRECTION_CLOCKWISE,
+            }),
+        },
+        {
+          label: "motorRun CCW",
+          run: () =>
+            single().motorRun({
+              speed: num("s-speed", 40),
+              direction: MOTOR_MOVE_DIRECTION_COUNTERCLOCKWISE,
+            }),
+        },
+        {
+          label: "motorRunForDegrees",
+          run: () =>
+            single().motorRunForDegrees(num("s-deg", 180), {
+              speed: num("s-speed", 40),
+            }),
+        },
+        {
+          label: "motorRunForTime",
+          run: () =>
+            single().motorRunForTime(num("s-ms", 1000), {
+              speed: num("s-speed", 40),
+            }),
+        },
+        {
+          label: "motorResetRelativePosition",
+          run: () => single().motorResetRelativePosition(),
+        },
+        {
+          label: "motorRunToRelativePosition",
+          run: () =>
+            single().motorRunToRelativePosition(num("s-pos", 90), {
+              speed: num("s-speed", 40),
+            }),
+        },
+        {
+          label: "motorRunToAbsolutePosition",
+          run: () =>
+            single().motorRunToAbsolutePosition(num("s-pos", 90), {
+              direction: MOTOR_MOVE_DIRECTION_SHORTEST,
+              speed: num("s-speed", 40),
+            }),
+        },
+        {
+          label: "motorSetDutyCycle",
+          run: () => single().motorSetDutyCycle(num("s-duty", 50)),
+        },
+        { label: "motorStop", run: () => single().motorStop() },
+        {
+          label: "motorSetEndState BRAKE",
+          run: () => single().motorSetEndState(MOTOR_END_STATE_BRAKE),
+        },
+        {
+          label: "motorSetEndState COAST",
+          run: () => single().motorSetEndState(MOTOR_END_STATE_COAST),
+        },
+        {
+          label: "motorSetAcceleration 50/50",
+          run: () => single().motorSetAcceleration(50, 50),
+        },
+      ]);
+      addButtons("actions-single-common", commonActions(single));
+
+      addButtons("actions-double-motor", [
+        {
+          label: "motorSetSpeed",
+          run: () =>
+            double().motorSetSpeed(num("d-speed", 30), {
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+        {
+          label: "motorRun",
+          run: () =>
+            double().motorRun({
+              speed: num("d-speed", 30),
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+        {
+          label: "motorRunForDegrees",
+          run: () =>
+            double().motorRunForDegrees(num("d-deg", 180), {
+              speed: num("d-speed", 30),
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+        {
+          label: "motorRunForTime",
+          run: () =>
+            double().motorRunForTime(num("d-ms", 1000), {
+              speed: num("d-speed", 30),
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+        {
+          label: "motorResetRelativePosition",
+          run: () =>
+            double().motorResetRelativePosition({
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+        {
+          label: "motorRunToRelativePosition",
+          run: () =>
+            double().motorRunToRelativePosition(90, {
+              speed: num("d-speed", 30),
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+        {
+          label: "motorRunToAbsolutePosition",
+          run: () =>
+            double().motorRunToAbsolutePosition(90, {
+              speed: num("d-speed", 30),
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+        {
+          label: "motorSetDutyCycle",
+          run: () =>
+            double().motorSetDutyCycle(40, {
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+        {
+          label: "motorStop",
+          run: () =>
+            double().motorStop({ motor: num("d-side", MOTOR_BOTH) }),
+        },
+        {
+          label: "motorSetEndState BRAKE",
+          run: () =>
+            double().motorSetEndState(MOTOR_END_STATE_BRAKE, {
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+        {
+          label: "motorSetAcceleration",
+          run: () =>
+            double().motorSetAcceleration(40, 40, {
+              motor: num("d-side", MOTOR_BOTH),
+            }),
+        },
+      ]);
+
+      addButtons("actions-double-move", [
+        {
+          label: "movementMove FWD",
+          run: () =>
+            double().movementMove({
+              direction: MOVEMENT_DIRECTION_FORWARD,
+              speed: num("d-speed", 30),
+            }),
+        },
+        {
+          label: "movementMove BACK",
+          run: () =>
+            double().movementMove({
+              direction: MOVEMENT_DIRECTION_BACKWARD,
+              speed: num("d-speed", 30),
+            }),
+        },
+        {
+          label: "movementMoveForTime",
+          run: () =>
+            double().movementMoveForTime(num("d-ms", 1000), {
+              speed: num("d-speed", 30),
+            }),
+        },
+        {
+          label: "movementMoveForDegrees",
+          run: () =>
+            double().movementMoveForDegrees(num("d-deg", 180), {
+              direction: MOVEMENT_MOVE_DIRECTION_FORWARD,
+              speed: num("d-speed", 30),
+            }),
+        },
+        {
+          label: "movementMoveTank",
+          run: () =>
+            double().movementMoveTank(num("d-left", 40), num("d-right", 40)),
+        },
+        {
+          label: "movementMoveTankForDegrees",
+          run: () =>
+            double().movementMoveTankForDegrees(num("d-deg", 180), {
+              speedLeft: num("d-left", 40),
+              speedRight: num("d-right", 40),
+            }),
+        },
+        {
+          label: "movementTurn LEFT",
+          run: () =>
+            double().movementTurnForDegrees(90, {
+              direction: MOVEMENT_TURN_DIRECTION_LEFT,
+              speed: num("d-speed", 30),
+            }),
+        },
+        {
+          label: "movementTurn RIGHT",
+          run: () =>
+            double().movementTurnForDegrees(90, {
+              direction: MOVEMENT_TURN_DIRECTION_RIGHT,
+              speed: num("d-speed", 30),
+            }),
+        },
+        { label: "movementStop", run: () => double().movementStop() },
+        {
+          label: "movementSetSpeed",
+          run: () => double().movementSetSpeed(num("d-speed", 30)),
+        },
+        {
+          label: "movementSetEndState BRAKE",
+          run: () => double().movementSetEndState(MOTOR_END_STATE_BRAKE),
+        },
+        {
+          label: "movementSetAcceleration",
+          run: () => double().movementSetAcceleration(40, 40),
+        },
+        {
+          label: "movementSetTurnSteering 0",
+          run: () => double().movementSetTurnSteering(0),
+        },
+        {
+          label: "movementSetTurnSteering 30",
+          run: () => double().movementSetTurnSteering(30),
+        },
+      ]);
+
+      addButtons("actions-double-imu", [
+        {
+          label: "imuSetYawFace TOP",
+          run: () => double().imuSetYawFace(DEVICE_FACE_TOP),
+        },
+        { label: "imuResetYawAxis", run: () => double().imuResetYawAxis(0) },
+      ]);
+
+      addButtons("actions-double-common", [
+        {
+          label: "beginBatch+run L/R+endBatch",
+          run: async () => {
+            const hub = double();
+            hub.beginBatch();
+            await hub.motorRun({
+              motor: MOTOR_LEFT,
+              speed: num("d-left", 40),
+              blocking: false,
+            });
+            await hub.motorRun({
+              motor: MOTOR_RIGHT,
+              speed: num("d-right", 40),
+              blocking: false,
+            });
+            await hub.endBatch();
+            await new Promise((r) => setTimeout(r, 800));
+            await hub.motorStop({ motor: MOTOR_BOTH });
+          },
+        },
+        ...commonActions(double),
+      ]);
+
+      addButtons("actions-color-common", commonActions(color));
+      addButtons("actions-controller-common", commonActions(controller));
+
+      log(
+        WebBluetoothTransport.isSupported()
+          ? "Web Bluetooth 可用。请选择设备标签页并连接对应硬件。"
+          : "Web Bluetooth 不可用。",
+      );
+    </script>
+  </body>
+</html>

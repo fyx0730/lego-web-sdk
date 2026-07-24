@@ -1,0 +1,58 @@
+{
+  "name": "lego-csai-web-sdk",
+  "version": "0.1.0",
+  "description": "TypeScript Web Bluetooth SDK for LEGO Education CS&AI hardware (Single Motor, Double Motor, Color Sensor, Controller)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "prepare": "npm run build",
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "example:mock": "tsx examples/mock-single-motor.ts",
+    "demo:chrome": "npm run build && npx --yes serve -p 5173 .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "keywords": [
+    "lego",
+    "education",
+    "csai",
+    "web-bluetooth",
+    "ble",
+    "single-motor",
+    "double-motor",
+    "color-sensor"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fyx0730/lego-web-sdk.git",
+    "directory": "sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/fyx0730/lego-web-sdk/issues"
+  },
+  "homepage": "https://github.com/fyx0730/lego-web-sdk/tree/main/sdk#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3"
+  }
+}
